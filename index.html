@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>謎解きへようこそ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --line-green: #06C755;
+            --line-bg: #FFFFFF;
+            --line-secondary-bg: #F0F2F5;
+            --chat-bg-light: #8cbfe8;
+            --opponent-chat-bubble-light: #FFFFFF;
+            --my-chat-bubble-light: #90EE90;
+            --text-color-primary: #000000;
+            --text-color-meta: #6c757d;
+            --header-footer-bg-light: #f7f7f7;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif;
+            background-color: var(--line-secondary-bg);
+            color: #111;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        .screen {
+            display: none;
+            height: 100vh;
+            animation: fadeIn 0.3s ease-in-out;
+            background-color: var(--line-bg);
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .open-line-screen { background-color: var(--line-secondary-bg); }
+        .line-button {
+            background-color: var(--line-green);
+            color: white;
+            font-weight: bold;
+            border-radius: 8px;
+            padding: 14px 0;
+            width: 100%;
+            text-align: center;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .line-button:hover { background-color: #05b34c; }
+        .download-button { background-color: #e6e6e6; color: #333; }
+        
+        /* チャット画面のUI */
+        .chat-container { background-color: var(--chat-bg-light); color: var(--text-color-primary); }
+        .chat-header, .chat-footer {
+            background-color: var(--header-footer-bg-light);
+            color: #555;
+            border-top: 1px solid #e0e0e0;
+        }
+        .chat-header { border-bottom: 1px solid #e0e0e0; border-top: none; }
+        .chat-area { padding: 16px 8px; }
+        .chat-bubble {
+            position: relative;
+            background-color: var(--opponent-chat-bubble-light);
+            color: var(--text-color-primary);
+            padding: 8px 12px;
+            border-radius: 18px;
+            max-width: calc(100% - 70px);
+            word-wrap: break-word;
+            line-height: 1.45;
+            box-shadow: 0 1px 1px rgba(0,0,0,0.08);
+        }
+        .chat-bubble.me { background-color: var(--my-chat-bubble-light); }
+        .chat-input { background-color: #FFFFFF; border: 1px solid #ddd; color: #000; }
+        .chat-input::placeholder { color: #aaa; }
+        .message-meta { color: var(--text-color-meta); font-size: 0.7rem; white-space: nowrap; }
+        .date-separator {
+            text-align: center;
+            margin: 16px auto;
+            padding: 4px 12px;
+            background-color: #dbe1e5;
+            border-radius: 12px;
+            color: #596872;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* 電話機能・メディアビューワーのUI */
+        .fullscreen-overlay {
+            position: fixed;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100vw;
+            max-width: none;
+            height: 100vh;
+            z-index: 100;
+        }
+        .call-modal-overlay, .media-viewer-overlay {
+            background-color: rgba(0,0,0,0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        .call-modal-content {
+            background-color: #2c2c2e;
+            color: white;
+            border-radius: 14px;
+            width: 270px;
+            text-align: center;
+            padding-top: 20px;
+        }
+        .call-modal-button {
+            padding: 12px;
+            border-top: 1px solid #444;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .call-modal-button.primary { color: #3478f6; }
+
+        .call-screen {
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            z-index: 110;
+        }
+        .outgoing-call { background: url('https://source.unsplash.com/random/400x800/?nature,water') no-repeat center center; background-size: cover; }
+        .incoming-call { background-color: #3c3c5a; }
+        .call-button-circle {
+            width: 70px; height: 70px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 28px;
+            cursor: pointer;
+        }
+        .media-viewer-overlay {
+            background-color: rgba(0,0,0,0.85);
+            z-index: 120;
+        }
+        .close-media-viewer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 2rem;
+            color: white;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="w-full max-w-md mx-auto">
+
+    <!-- Screen 1: LINEを開くことを促すページ -->
+    <div id="screen1" class="screen p-6 flex flex-col justify-center items-center open-line-screen">
+        <div class="text-center w-full">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/LINE_logo.svg/2048px-LINE_logo.svg.png" alt="LINE Logo" class="w-24 h-24 mx-auto mb-8 rounded-3xl shadow-md">
+            <h1 class="text-xl font-bold mb-2">LINEアプリで開く</h1>
+            <p class="text-gray-500 mb-12">謎解きを開始します</p>
+            <div id="open-line-btn" class="line-button mb-4">LINEアプリを開く</div>
+            <div class="line-button download-button">LINEアプリをダウンロード</div>
+        </div>
+    </div>
+
+    <!-- Screen 2: LINE追加ページ -->
+    <div id="screen2" class="screen flex flex-col">
+        <header class="flex justify-end p-4 space-x-6 text-xl">
+            <i class="fa-regular fa-star"></i>
+            <i class="fa-solid fa-ellipsis-vertical"></i>
+            <i class="fa-solid fa-xmark cursor-pointer" id="close-profile"></i>
+        </header>
+        <main class="flex-1 overflow-y-auto">
+            <div class="text-center pt-2 pb-8">
+                <div class="w-24 h-24 bg-gray-300 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-white shadow-lg">
+                    <i class="fa-solid fa-user-secret fa-3x text-white"></i>
+                </div>
+                <h2 class="text-2xl font-bold">謎解きオペレーター</h2>
+                <p class="text-gray-500 text-sm mt-1">ともだち 9,999+</p>
+            </div>
+            <div class="flex justify-center text-center space-x-12 mb-8">
+                <div id="profile-action-btn-icon" class="cursor-pointer">
+                    <div class="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mx-auto text-2xl text-gray-700">
+                        <i id="profile-action-icon" class="fas fa-user-plus"></i>
+                    </div>
+                    <p id="profile-action-text" class="text-xs mt-2 font-semibold">追加</p>
+                </div>
+                <div>
+                    <div class="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mx-auto text-2xl text-gray-700">
+                        <i class="fas fa-th-large"></i>
+                    </div>
+                    <p class="text-xs mt-2 font-semibold">投稿</p>
+                </div>
+            </div>
+            <hr>
+        </main>
+        <footer class="p-4 bg-white border-t">
+            <div id="profile-action-btn-main" class="line-button flex items-center justify-center">
+                <i id="profile-action-button-icon" class="fas fa-user-plus mr-2"></i>
+                <span id="profile-action-button-text">友だち追加して謎を解く</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Screen 3: チャット画面 -->
+    <div id="screen3" class="screen flex flex-col chat-container">
+        <header class="chat-header p-3 flex items-center shadow-md sticky top-0">
+            <i class="fas fa-chevron-left mr-4 cursor-pointer" id="back-to-profile"></i>
+            <h2 class="font-bold text-lg">謎解きオペレーター</h2>
+            <div class="ml-auto space-x-5 text-lg flex items-center">
+                <i class="fas fa-search"></i>
+                <i id="call-btn" class="fas fa-phone cursor-pointer"></i>
+                <i class="fas fa-bars"></i>
+            </div>
+        </header>
+        <main id="chat-area" class="flex-1 overflow-y-auto chat-area">
+            <!-- メッセージがここに追加されます -->
+        </main>
+        <footer class="chat-footer p-2 flex items-center sticky bottom-0">
+            <label for="media-input" class="cursor-pointer">
+                <i class="fas fa-plus-circle text-2xl mx-2"></i>
+            </label>
+            <input type="file" id="media-input" class="hidden" accept="image/*,video/*">
+            <input type="text" id="chat-input" placeholder="Aa" class="flex-1 rounded-full px-4 py-2 focus:outline-none chat-input">
+            <i class="fas fa-paper-plane text-2xl mx-3 cursor-pointer" id="send-btn"></i>
+        </footer>
+    </div>
+
+    <!-- 電話機能 & メディアビューワーのUI要素 -->
+    <div id="call-modal-overlay" class="fullscreen-overlay call-modal-overlay">
+        <div class="call-modal-content">
+            <div class="p-4">
+                <i class="fas fa-phone fa-2x mb-3"></i>
+                <h3 class="font-bold mb-1">通話を開始しますか？</h3>
+                <p class="text-sm text-gray-400">謎解きオペレーターとの通話を開始しますか？</p>
+            </div>
+            <div id="start-call-btn" class="call-modal-button" style="color: var(--line-green);">通話を開始</div>
+            <div id="cancel-call-btn" class="call-modal-button primary">キャンセル</div>
+        </div>
+    </div>
+
+    <div id="outgoing-call-screen" class="fullscreen-overlay call-screen outgoing-call">
+        <div class="w-full text-right p-4"><span class="bg-black bg-opacity-30 p-2 rounded">LINE</span></div>
+        <div class="text-center">
+            <div class="w-32 h-32 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                 <i class="fa-solid fa-user-secret fa-5x text-gray-400"></i>
+            </div>
+            <h2 class="text-3xl font-semibold">謎解きオペレーター</h2>
+            <p id="call-timer" class="mt-2 text-lg">発信中...</p>
+        </div>
+        <div class="w-full flex justify-around items-center mb-16">
+            <div class="text-center">
+                <div class="call-button-circle bg-white bg-opacity-30"><i class="fas fa-microphone-slash"></i></div>
+                <p class="mt-2">マイクをオフ</p>
+            </div>
+            <div id="end-call-btn" class="call-button-circle bg-red-500"><i class="fas fa-times"></i></div>
+            <div class="text-center">
+                <div class="call-button-circle bg-white bg-opacity-30"><i class="fas fa-volume-up"></i></div>
+                <p class="mt-2">スピーカー</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="incoming-call-screen" class="fullscreen-overlay call-screen incoming-call">
+        <div class="text-center pt-20">
+            <p class="text-lg">謎解きオペレーター</p>
+            <h2 class="text-3xl font-semibold">オーディオ通話</h2>
+        </div>
+        <div class="w-full flex justify-around items-center mb-16">
+            <div class="text-center">
+                <div id="reject-call-btn" class="call-button-circle bg-red-500"><i class="fas fa-times"></i></div>
+                <p class="mt-2">拒否</p>
+            </div>
+            <div class="text-center">
+                <div id="answer-call-btn" class="call-button-circle bg-green-500"><i class="fas fa-check"></i></div>
+                <p class="mt-2">応答</p>
+            </div>
+        </div>
+    </div>
+    
+    <div id="media-viewer-overlay" class="fullscreen-overlay media-viewer-overlay">
+        <i id="close-media-viewer" class="fas fa-times close-media-viewer"></i>
+        <div id="media-viewer-content" class="flex justify-center items-center h-full w-full"></div>
+    </div>
+
+
+    <script>
+        // --- ★★★ チャットシナリオ設定 ★★★ ---
+        const chatScenario = {
+            responseToAddFriend: {
+                replyDelay: 2000,
+                replies: [
+                    { type: 'text', content: 'LINE追加ありがとう！', delay: 500 },
+                    { type: 'text', content: 'ちょっと1分ほどまってて', delay: 1000 },
+                    { type: 'action', action: 'updateState', newState: 'AWAITING_INVESTIGATION_START' },
+                    { type: 'delay', duration: 60000 }, // ★ 60秒待機
+                    { type: 'text', content: '待たせてごめんなさい', delay: 500 },
+                    { type: 'text', content: '応募者の中に嘘をついている人が1人いる', delay: 1500 },
+                    { type: 'text', content: '採用合否＋嘘つき特定を同時に行ってほしい', delay: 1500 },
+                    { type: 'text', content: '13:00までに決定が必要', delay: 1500 },
+                    { type: 'text', content: 'インスタやネットで、気になるワードを検索して調査してみて', delay: 2000 },
+                    { type: 'action', action: 'updateState', newState: 'AWAITING_INVESTIGATION_ACK' },
+                ]
+            },
+            responseToAck: {
+                replyDelay: 1000,
+                replies: [
+                    { type: 'text', content: 'よろしく', delay: 500 },
+                    { type: 'action', action: 'updateState', newState: 'AWAITING_SUSPECT_NAME_PROMPT' },
+                    { type: 'delay', duration: 60000 }, // ★ 60秒待機
+                    { type: 'text', content: '怪しい人物が分かったらその人物の名前送って！', delay: 500 },
+                    { type: 'action', action: 'updateState', newState: 'AWAITING_SUSPECT_NAME' },
+                ]
+            },
+            responseToCorrectSuspect: {
+                replyDelay: 1500,
+                replies: [ { type: 'text', content: '実は僕も怪しいと思っていたんだ', delay: 500 } ]
+            },
+            responseToWrongSuspect: {
+                replyDelay: 1500,
+                replies: [ { type: 'text', content: 'もう少し調査してみてくれ。', delay: 500 } ]
+            },
+            responseToUnknown: {
+                replyDelay: 1500,
+                replies: [ { type: 'text', content: 'ここをよく見るといいよ', delay: 500 } ]
+            }
+        };
+        // ------------------------------------
+        
+        let gameState = 'AWAITING_GREETING';
+        let isFriendAdded = false;
+        let opponentMessageState = { lastTimestamp: null, consecutiveCount: 0 };
+        let callTimerInterval;
+        let unreadMessageIds = [];
+
+        const screens = {
+            screen1: document.getElementById('screen1'),
+            screen2: document.getElementById('screen2'),
+            screen3: document.getElementById('screen3'),
+        };
+        const callModalOverlay = document.getElementById('call-modal-overlay');
+        const outgoingCallScreen = document.getElementById('outgoing-call-screen');
+        const incomingCallScreen = document.getElementById('incoming-call-screen');
+        const mediaViewerOverlay = document.getElementById('media-viewer-overlay');
+        const mediaViewerContent = document.getElementById('media-viewer-content');
+        
+        const openLineBtn = document.getElementById('open-line-btn');
+        const closeProfileBtn = document.getElementById('close-profile');
+        const profileActionBtnIcon = document.getElementById('profile-action-btn-icon');
+        const profileActionBtnMain = document.getElementById('profile-action-btn-main');
+        const backToProfileBtn = document.getElementById('back-to-profile');
+        const chatArea = document.getElementById('chat-area');
+        const chatInput = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+        const mediaInput = document.getElementById('media-input');
+        const profileActionIcon = document.getElementById('profile-action-icon');
+        const profileActionText = document.getElementById('profile-action-text');
+        const profileActionButtonIcon = document.getElementById('profile-action-button-icon');
+        const profileActionButtonText = document.getElementById('profile-action-button-text');
+
+        const callBtn = document.getElementById('call-btn');
+        const cancelCallBtn = document.getElementById('cancel-call-btn');
+        const startCallBtn = document.getElementById('start-call-btn');
+        const endCallBtn = document.getElementById('end-call-btn');
+        const rejectCallBtn = document.getElementById('reject-call-btn');
+        const answerCallBtn = document.getElementById('answer-call-btn');
+        const callTimerEl = document.getElementById('call-timer');
+        const closeMediaViewerBtn = document.getElementById('close-media-viewer');
+
+
+        function showScreen(screenName) {
+            Object.values(screens).forEach(s => s.style.display = 'none');
+            screens[screenName].style.display = 'flex';
+        }
+
+        function updateProfileUI() {
+            if (isFriendAdded) {
+                profileActionIcon.className = 'fas fa-comment text-green-600';
+                profileActionText.textContent = 'トーク';
+                profileActionButtonIcon.className = 'fas fa-comment mr-2';
+                profileActionButtonText.textContent = 'トーク';
+            } else {
+                profileActionIcon.className = 'fas fa-user-plus';
+                profileActionText.textContent = '追加';
+                profileActionButtonIcon.className = 'fas fa-user-plus mr-2';
+                profileActionButtonText.textContent = '友だち追加して謎を解く';
+            }
+        }
+
+        openLineBtn.addEventListener('click', () => { showScreen('screen2'); updateProfileUI(); });
+        closeProfileBtn.addEventListener('click', () => showScreen('screen1'));
+        const handleProfileAction = () => {
+            if (!isFriendAdded) {
+                isFriendAdded = true;
+                updateProfileUI();
+                startChatScenario();
+            }
+            showScreen('screen3');
+        };
+        profileActionBtnIcon.addEventListener('click', handleProfileAction);
+        profileActionBtnMain.addEventListener('click', handleProfileAction);
+        backToProfileBtn.addEventListener('click', () => showScreen('screen2'));
+
+        callBtn.addEventListener('click', () => { callModalOverlay.style.display = 'flex'; });
+        cancelCallBtn.addEventListener('click', () => { callModalOverlay.style.display = 'none'; });
+        startCallBtn.addEventListener('click', () => {
+            callModalOverlay.style.display = 'none';
+            outgoingCallScreen.style.display = 'flex';
+            startCallTimer();
+        });
+        endCallBtn.addEventListener('click', () => {
+            outgoingCallScreen.style.display = 'none';
+            stopCallTimer();
+        });
+        rejectCallBtn.addEventListener('click', () => {
+            incomingCallScreen.style.display = 'none';
+        });
+        answerCallBtn.addEventListener('click', () => {
+            incomingCallScreen.style.display = 'none';
+            outgoingCallScreen.style.display = 'flex';
+            startCallTimer();
+        });
+
+        function showMediaInViewer(type, src) {
+            mediaViewerContent.innerHTML = '';
+            let element;
+            if (type === 'IMG') {
+                element = document.createElement('img');
+                element.className = 'max-w-[95vw] max-h-[95vh] rounded-lg';
+            } else if (type === 'VIDEO') {
+                element = document.createElement('video');
+                element.className = 'max-w-[95vw] max-h-[95vh] rounded-lg';
+                element.controls = true;
+                element.autoplay = true;
+            }
+            if (element) {
+                element.src = src;
+                mediaViewerContent.appendChild(element);
+                mediaViewerOverlay.style.display = 'flex';
+            }
+        }
+        function closeMediaViewer() {
+            mediaViewerOverlay.style.display = 'none';
+            mediaViewerContent.innerHTML = '';
+        }
+        closeMediaViewerBtn.addEventListener('click', closeMediaViewer);
+        mediaViewerOverlay.addEventListener('click', (e) => {
+            if (e.target === mediaViewerOverlay) {
+                closeMediaViewer();
+            }
+        });
+
+
+        function startCallTimer() {
+            let seconds = 0;
+            callTimerEl.textContent = '00:00';
+            callTimerInterval = setInterval(() => {
+                seconds++;
+                const min = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const sec = (seconds % 60).toString().padStart(2, '0');
+                callTimerEl.textContent = `${min}:${sec}`;
+            }, 1000);
+        }
+        function stopCallTimer() {
+            clearInterval(callTimerInterval);
+            callTimerEl.textContent = '発信中...';
+        }
+
+        function startChatScenario() {
+            chatArea.innerHTML = '';
+            opponentMessageState = { lastTimestamp: null, consecutiveCount: 0 };
+            gameState = 'AWAITING_GREETING';
+            unreadMessageIds = [];
+            addDateSeparator();
+        }
+
+        function sendMessage() {
+            const text = chatInput.value.trim();
+            if (text) {
+                addUserMessage({ text });
+                chatInput.value = '';
+                respondTo(text);
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', (e) => e.key === 'Enter' && sendMessage());
+        
+        mediaInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                if (file.type.startsWith('image/')) {
+                    addUserMessage({ imageSrc: e.target.result });
+                } else if (file.type.startsWith('video/')) {
+                    addUserMessage({ videoSrc: e.target.result });
+                }
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        });
+
+        function markAllAsRead() {
+            unreadMessageIds.forEach(id => {
+                const metaElement = document.getElementById(id);
+                if (metaElement) {
+                    const readStatusEl = metaElement.querySelector('.read-status');
+                    if (readStatusEl) readStatusEl.textContent = '既読';
+                }
+            });
+            unreadMessageIds = [];
+        }
+
+        function respondTo(text) {
+            const normalizedText = text.toLowerCase().trim();
+            let responseConfig = null;
+            let shouldReply = false;
+
+            switch (gameState) {
+                case 'AWAITING_GREETING':
+                    responseConfig = chatScenario.responseToAddFriend;
+                    shouldReply = true;
+                    gameState = 'SCENARIO_RUNNING';
+                    break;
+                
+                case 'AWAITING_INVESTIGATION_ACK':
+                    if (normalizedText.includes('了解')) {
+                        responseConfig = chatScenario.responseToAck;
+                        shouldReply = true;
+                        gameState = 'SCENARIO_RUNNING';
+                    }
+                    break;
+
+                case 'AWAITING_SUSPECT_NAME':
+                    if (normalizedText.includes('一ノ瀬') || normalizedText.includes('柊斗') || normalizedText.includes('いちのせ')) {
+                        responseConfig = chatScenario.responseToCorrectSuspect;
+                    } else if (normalizedText.includes('わからん') || normalizedText.includes('わからない')) {
+                        responseConfig = chatScenario.responseToUnknown;
+                    } else {
+                        responseConfig = chatScenario.responseToWrongSuspect;
+                    }
+                    shouldReply = true;
+                    break;
+            }
+            
+            if (shouldReply && responseConfig) {
+                setTimeout(() => {
+                    markAllAsRead();
+                    executeSequence(responseConfig.replies);
+                }, responseConfig.replyDelay);
+            } else {
+                // ★★★ 修正点: 返信しない場合でも、2秒後に既読にする ★★★
+                setTimeout(markAllAsRead, 2000);
+            }
+        }
+
+        function executeSequence(sequence) {
+            let cumulativeDelay = 0;
+            sequence.forEach(msgConfig => {
+                if (msgConfig.type === 'delay') {
+                    cumulativeDelay += msgConfig.duration;
+                    return;
+                }
+                if (msgConfig.type === 'action') {
+                    setTimeout(() => {
+                        if (msgConfig.action === 'updateState') {
+                            gameState = msgConfig.newState;
+                        }
+                    }, cumulativeDelay);
+                    return;
+                }
+
+                cumulativeDelay += msgConfig.delay;
+                setTimeout(() => {
+                    if (msgConfig.type === 'text') {
+                        addOpponentMessage({ text: msgConfig.content });
+                    } else if (msgConfig.type === 'image') {
+                        addOpponentMessage({ imageSrc: msgConfig.content });
+                    } else if (msgConfig.type === 'video') {
+                        addOpponentMessage({ videoSrc: msgConfig.content });
+                    } else if (msgConfig.type === 'call') {
+                        incomingCallScreen.style.display = 'flex';
+                    }
+                }, cumulativeDelay);
+            });
+        }
+        
+        function getCurrentTime() {
+            const now = new Date();
+            return `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+        }
+
+        function addDateSeparator() {
+            const date = new Date();
+            const days = ['日', '月', '火', '水', '木', '金', '土'];
+            const dateString = `${date.getMonth() + 1}/${date.getDate()}(${days[date.getDay()]})`;
+            const separator = document.createElement('div');
+            separator.className = 'date-separator';
+            separator.textContent = dateString;
+            chatArea.appendChild(separator);
+        }
+        
+        function addUserMessage(content) {
+            opponentMessageState = { lastTimestamp: null, consecutiveCount: 0 };
+            const metaId = addMessageToDOM(content, true);
+            unreadMessageIds.push(metaId);
+            return metaId;
+        }
+
+        function addOpponentMessage(content) {
+            addMessageToDOM(content, false);
+        }
+
+        function addMessageToDOM(content, isMe) {
+            const now = new Date();
+            let showAvatar = false;
+            let metaId = `meta-${now.getTime()}-${Math.random()}`;
+
+            if (!isMe) {
+                if (opponentMessageState.lastTimestamp && (now - opponentMessageState.lastTimestamp < 60000)) {
+                    opponentMessageState.consecutiveCount++;
+                } else {
+                    opponentMessageState.consecutiveCount = 1;
+                }
+                if (opponentMessageState.consecutiveCount % 2 !== 0) {
+                    showAvatar = true;
+                }
+                opponentMessageState.lastTimestamp = now;
+            }
+
+            const messageWrapper = document.createElement('div');
+            messageWrapper.className = `flex items-start mb-4 ${isMe ? 'justify-end' : 'justify-start'}`;
+
+            const bubble = document.createElement('div');
+            bubble.classList.add('chat-bubble');
+            if (isMe) bubble.classList.add('me');
+
+            if (content.text) {
+                bubble.textContent = content.text;
+            } else if (content.imageSrc || content.videoSrc) {
+                bubble.classList.add('p-1');
+                bubble.style.backgroundColor = 'transparent';
+                bubble.style.boxShadow = 'none';
+                
+                const mediaType = content.imageSrc ? 'IMG' : 'VIDEO';
+                const mediaSrc = content.imageSrc || content.videoSrc;
+                
+                const mediaElement = document.createElement(mediaType.toLowerCase());
+                mediaElement.src = mediaSrc;
+                mediaElement.className = "rounded-lg block cursor-pointer";
+                mediaElement.style.maxWidth = "240px";
+                if (mediaType === 'VIDEO') mediaElement.controls = true;
+
+                mediaElement.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    showMediaInViewer(mediaType, mediaSrc);
+                });
+                bubble.appendChild(mediaElement);
+            }
+
+            const meta = document.createElement('div');
+            meta.className = 'message-meta self-end px-1';
+            meta.id = metaId;
+
+            if (isMe) {
+                meta.innerHTML = `<div class="read-status text-right"></div><div class="time-status text-right">${getCurrentTime()}</div>`;
+                messageWrapper.appendChild(meta);
+                messageWrapper.appendChild(bubble);
+            } else {
+                const avatarContainer = document.createElement('div');
+                avatarContainer.className = 'w-8 h-8 flex-shrink-0 mr-2';
+                if (showAvatar) {
+                    avatarContainer.innerHTML = `<div class="w-full h-full rounded-full bg-gray-500 flex items-center justify-center"><i class="fa-solid fa-user-secret text-white text-sm"></i></div>`;
+                }
+                meta.textContent = getCurrentTime();
+                messageWrapper.appendChild(avatarContainer);
+                messageWrapper.appendChild(bubble);
+                messageWrapper.appendChild(meta);
+            }
+
+            chatArea.appendChild(messageWrapper);
+            chatArea.scrollTop = chatArea.scrollHeight;
+            
+            if(isMe) return metaId;
+        }
+
+        showScreen('screen1');
+    </script>
+</body>
+</html>
